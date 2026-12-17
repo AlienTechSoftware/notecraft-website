@@ -1,0 +1,21 @@
+name: Build website WASM
+
+# Every pull request builds the site and the demo from the pins, so a desktop.lock or assets.lock
+# bump is proven to build before it merges.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-website-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/website-pipeline.yml
+    with:
+      deploy: false

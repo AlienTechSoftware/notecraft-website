@@ -1,0 +1,4 @@
+# The notecraft-assets commit the build uses: fonts, OCR models and other shared files. It replaces
+# the desktop checkout's own assets.lock before `cargo xtask assets-fetch` runs.
+# Bump it in its own pull request, to a commit on notecraft-assets main.
+79f89d2d05db157e769abed00b8fdba1b92828b3
