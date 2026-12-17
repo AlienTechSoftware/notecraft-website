@@ -9,6 +9,37 @@
 - Neither pin follows a `main` branch. The site changes only when a PR here moves a pin or edits
   `site/`, and production changes only when someone runs **Deploy website**.
 
+## During the transition
+
+Until the owner hands the site over, **two repos can deploy notecraft.cloud**, both to the same
+Azure Static Web App:
+
+- **notecraft** still has `website/`, `.github/web-build/` and its website workflows. Its nightly
+  and its **Deploy website** workflow deploy the site from the release commit.
+- **notecraft-website** (this repo) deploys from `desktop.lock` and `assets.lock` with
+  **Deploy website**.
+
+What this means:
+
+- Each repo needs its own copy of the `AZURE_STATIC_WEB_APPS_API_TOKEN` secret.
+- A change to the pages or the web build recipe goes in both repos. Otherwise a deploy from the
+  other repo puts the old version back.
+- The two repos do not share a deploy lock. Run one deploy at a time.
+- Both deploys refuse to put an older desktop commit live. A deploy from the desktop repo writes
+  `release-identity.json` without `site_sha`. A deploy from here then compares only the desktop
+  commit.
+
+```mermaid
+flowchart LR
+    NC[notecraft<br/>release commit] -->|nightly or Deploy website| D1[notecraft<br/>website/ + web-build]
+    NC -->|desktop.lock| WB[notecraft-website<br/>scripts/build.py]
+    D1 --> PROD[notecraft.cloud<br/>Azure Static Web App]
+    WB -->|Deploy website, by hand| PROD
+```
+
+At the handover a desktop PR removes its copy of the site and its website workflows. From then on
+everything below is the only path.
+
 ## Repositories
 
 | Repository | Owns | Read by this repo |

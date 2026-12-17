@@ -15,6 +15,10 @@ NoteCraft.
   and `patches.yaml` makes small source edits.
 - Every pull request builds the whole site. Deploying to production is a manual step: Actions,
   **Deploy website**.
+- **Transition period:** until the owner hands the site over, the desktop repo still has its own
+  copy of the site and can deploy it to the same Azure Static Web App. A change to `site/` or
+  `.github/web-build/` must also be made there, or a deploy from the desktop repo puts the old
+  version back. See [docs/relationship.md](docs/relationship.md#during-the-transition).
 
 How this repo relates to the desktop and assets repos, with diagrams:
 [docs/relationship.md](docs/relationship.md).
