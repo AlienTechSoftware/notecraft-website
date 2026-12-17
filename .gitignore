@@ -1,0 +1,5 @@
+# The owner's working brief for the split; kept local.
+refactor-out-notecraft-website.md
+# scripts/build.py's working folder: the pinned desktop checkout, tools and the built site.
+/.build/
+__pycache__/
