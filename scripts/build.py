@@ -17,6 +17,11 @@ Steps:
      models and ATTRIBUTION.md, check the WASM embeds the desktop version.
   5. Copy site/ around the demo.
 
+Desktop commits from before the assets move (0.0.38 and earlier) have no assets.lock: their fonts,
+translations and OCR models are in the desktop tree. For those the build uses the desktop's own
+assets and its own .github/web-build recipe, which is exactly what the desktop nightly built, and
+records the desktop commit as assets_sha.
+
 Needs: git, Rust (the desktop's rust-toolchain.toml decides the version) with wasm32-unknown-unknown,
 trunk 0.22.0, Python 3.11+ with PyYAML. wasm-opt is used from PATH, or binaryen version_133 is
 downloaded once into .build/tools.
@@ -121,28 +126,42 @@ def main() -> None:
     if args.checkout_only:
         return
 
-    # Our assets pin replaces the desktop's, so the website picks its own notecraft-assets commit.
-    lock = desktop / "assets.lock"
-    lock.write_text(
-        "# Written by notecraft-website scripts/build.py from its own assets.lock.\n" + assets_sha + "\n",
-        encoding="utf-8",
-    )
     env = dict(os.environ)
     env.pop("NOTECRAFT_ASSETS", None)
     env.pop("NOTECRAFT_ASSETS_NO_PIN", None)
     # The desktop's rust-toolchain.toml picks the Rust version, so the target is added from there.
     run("rustup", "target", "add", "wasm32-unknown-unknown", cwd=desktop, env=env)
-    run("cargo", "xtask", "assets-fetch", cwd=desktop, env=env)
-    assets = desktop / ".notecraft-assets"
-    fetched = output("git", "-C", assets, "rev-parse", "HEAD")
-    if fetched != assets_sha:
-        sys.exit(f"assets checkout is at {fetched}, expected {assets_sha}")
+
+    lock = desktop / "assets.lock"
+    in_tree = not lock.is_file()
+    if in_tree:
+        # Before the assets move: the desktop commit carries its own assets and web recipe.
+        print("desktop commit has no assets.lock: using its own assets and .github/web-build", flush=True)
+        recipe = work / "recipe"
+        if recipe.exists():
+            shutil.rmtree(recipe)
+        shutil.copytree(desktop / ".github" / "web-build", recipe)
+        ocr = desktop / "assets" / "models" / "ocr"
+        assets_sha = desktop_sha
+    else:
+        # Our assets pin replaces the desktop's, so the website picks its own notecraft-assets commit.
+        recipe = WEB_BUILD
+        lock.write_text(
+            "# Written by notecraft-website scripts/build.py from its own assets.lock.\n" + assets_sha + "\n",
+            encoding="utf-8",
+        )
+        run("cargo", "xtask", "assets-fetch", cwd=desktop, env=env)
+        assets = desktop / ".notecraft-assets"
+        fetched = output("git", "-C", assets, "rev-parse", "HEAD")
+        if fetched != assets_sha:
+            sys.exit(f"assets checkout is at {fetched}, expected {assets_sha}")
+        ocr = assets / "shared" / "models" / "ocr"
 
     version = tomllib.loads((desktop / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
     print(f"NoteCraft {version}", flush=True)
 
-    run(sys.executable, WEB_BUILD / "apply-web-diff.py", desktop, WEB_BUILD / "web.diff")
-    run(sys.executable, WEB_BUILD / "apply-web-patches.py", desktop, WEB_BUILD / "patches.yaml")
+    run(sys.executable, recipe / "apply-web-diff.py", desktop, recipe / "web.diff")
+    run(sys.executable, recipe / "apply-web-patches.py", desktop, recipe / "patches.yaml")
     if args.host_tests:
         run("cargo", "test", "-p", "notecraft-web", cwd=desktop, env=env)
 
@@ -163,15 +182,14 @@ def main() -> None:
     for wasm in wasm_files:
         run(optimizer, args.opt_level, "--strip-debug", *WASM_FEATURES, wasm, "-o", wasm)
     # wasm-opt rewrote the .wasm after trunk hashed it, so refresh the SRI hash in index.html.
-    run(sys.executable, WEB_BUILD / "rehash_wasm_integrity.py", demo / "index.html", demo)
+    run(sys.executable, recipe / "rehash_wasm_integrity.py", demo / "index.html", demo)
 
-    run(sys.executable, WEB_BUILD / "bundle_demo.py", desktop / "docs" / "demo" / "DemoNotebook",
+    run(sys.executable, recipe / "bundle_demo.py", desktop / "docs" / "demo" / "DemoNotebook",
         demo / "welcome-notebook.zip", "--version", version)
 
     # The OCR models the browser reads from models/ocr (CC BY-SA 4.0; see ATTRIBUTION.md).
     models = demo / "models" / "ocr"
     models.mkdir(parents=True)
-    ocr = assets / "shared" / "models" / "ocr"
     for source in [*sorted(ocr.glob("*.onnx")), ocr / "LICENSE-CC-BY-SA-4.0.txt", desktop / "ATTRIBUTION.md"]:
         shutil.copy2(source, models)
     if not list(models.glob("*.onnx")):

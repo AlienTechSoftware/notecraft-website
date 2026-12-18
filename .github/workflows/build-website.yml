@@ -1,7 +1,8 @@
 name: Build website WASM
 
 # Every pull request builds the site and the demo from the pins, so a desktop.lock or assets.lock
-# bump is proven to build before it merges.
+# bump is proven to build before it merges. The built web app is uploaded as a zip artifact
+# (notecraft-web-<version>.zip) so it can be downloaded and tried; nothing is deployed.
 on:
   pull_request:
     branches: [main]
@@ -19,3 +20,4 @@ jobs:
     uses: ./.github/workflows/website-pipeline.yml
     with:
       deploy: false
+      artifact-name: notecraft-web
