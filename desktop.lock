@@ -1,4 +1,4 @@
 # The notecraft (desktop) commit the browser demo is built from. scripts/build.py checks it out,
 # applies .github/web-build/web.diff and patches.yaml to it, and compiles it to WebAssembly.
 # Bump it in its own pull request, to a commit on notecraft main, after checking the patches still apply.
-9a846d2a75b412969364d80bde6aff432b34e936
+c65f276b1a49ee78ff9a766d6c2b5772438dac7f
