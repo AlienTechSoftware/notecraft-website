@@ -36,7 +36,7 @@ def main():
         if f'<meta property="og:url" content="https://notecraft.cloud/{code}/">' not in html:
             errors.append(f"{code}: og:url must match canonical")
         # Unreviewed copy stays English: mark it for assistive technology.
-        if code != "en" and ('<main lang="en" dir="ltr">' not in html or '<footer lang="en" dir="ltr">' not in html):
+        if code != "en" and ('<header class="nav" lang="en">' not in html or '<main lang="en" dir="ltr">' not in html or '<footer lang="en" dir="ltr">' not in html):
             errors.append(f"{code}: English fallback lang/dir")
         for other in CODES:
             if f'hreflang="{other}" href="https://notecraft.cloud/{other}/"' not in html:
@@ -85,7 +85,12 @@ def main():
         got_locs = []
         for entry in entries:
             loc = entry.findtext("s:loc", "", ns); got_locs.append(loc)
-            alts = {a.get("hreflang"): a.get("href") for a in entry.findall("x:link", ns)}
+            links = entry.findall("x:link", ns)
+            if any(a.get("rel") != "alternate" for a in links):
+                errors.append(f"sitemap rel for {loc}")
+            if len({a.get("hreflang") for a in links}) != len(links):
+                errors.append(f"sitemap duplicate hreflang for {loc}")
+            alts = {a.get("hreflang"): a.get("href") for a in links}
             if alts != want_alts:
                 errors.append(f"sitemap alternates for {loc}")
         if got_locs != want_locs:
